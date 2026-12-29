@@ -110,17 +110,16 @@
     <div id="orderListContainer"></div>
   </div>
 
+  <!-- Modal Chi Tiết Đơn Hàng -->
   <div class="modal fade" id="orderDetailModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
       <div class="modal-content border-0 shadow-lg" style="border-radius: 16px; overflow: hidden;">
-        <div class="modal-header bg-success text-white py-3">
+        <!-- Header Modal với nút X kiểu cửa sổ -->
+        <div class="modal-header bg-success text-white py-3 align-items-center">
           <h5 class="modal-title fw-bold fs-6"><i class="fa-solid fa-file-invoice me-2"></i>Chi Tiết Đơn Hàng</h5>
-          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+          <button type="button" class="btn border-0 text-white p-0" data-bs-dismiss="modal" aria-label="Close" style="font-size: 20px; line-height: 1; background: none;">✕</button>
         </div>
         <div class="modal-body p-4 bg-light" id="modalOrderDetailContent"></div>
-        <div class="modal-footer bg-white py-2">
-          <button type="button" class="btn btn-secondary btn-sm px-4 fw-bold" data-bs-dismiss="modal">Đóng</button>
-        </div>
       </div>
     </div>
   </div>
@@ -258,10 +257,17 @@
 
       container.innerHTML = filtered.map(o => {
         let badgeClass = 'status-dang-giao';
+        let badgeText = o.status;
+
         if (o.status === 'Chờ xác nhận') badgeClass = 'status-cho-xac-nhan';
+        else if (o.status === 'Đang giao hàng') badgeClass = 'status-dang-giao';
         else if (o.status === 'Đã giao hàng') badgeClass = 'status-da-giao';
-        else if (o.status === 'Đánh giá') badgeClass = 'status-danh-gia';
         else if (o.status === 'Đã hủy') badgeClass = 'status-da-huy';
+        else if (o.status === 'Đánh giá') {
+          badgeClass = 'status-danh-gia';
+          let starCount = o.userRating || 5;
+          badgeText = `⭐ Đã đánh giá (${starCount}/5)`;
+        }
 
         let firstItem = o.items[0];
         let subTotal = o.items.reduce((s, item) => s + (item.price * item.quantity || item.qty || 0), 0);
@@ -271,14 +277,14 @@
           <div class="order-item-card" onclick='openOrderDetail(${JSON.stringify(o)})'>
             <div class="order-header-row">
               <span class="fw-bold text-dark"><i class="fa-solid fa-hashtag text-success"></i> ${o.id} · <span class="text-muted fw-normal">${o.date}</span></span>
-              <span class="status-badge ${badgeClass}">${o.status}</span>
+              <span class="status-badge ${badgeClass}">${badgeText}</span>
             </div>
             <div class="d-flex align-items-center justify-content-between">
               <div class="d-flex align-items-center gap-3">
                 <img src="/image/logo1.png" alt="Logo" style="width: 50px; height: 50px; object-fit: contain; background: #f8f9fa; border-radius: 8px; padding: 5px;" onerror="this.src='/image/logo1.png'">
                 <div>
                   <h6 class="fw-bold mb-1" style="font-size: 14px; color: #222;">${firstItem.title || firstItem.name} ${o.items.length > 1 ? `và ${o.items.length - 1} sản phẩm khác` : ''}</h6>
-                  <p class="text-muted mb-0" style="font-size: 12px;">Cửa hàng: <strong class="text-dark">${o.storeName || 'Bông Trà Lũy Bán Bích'}</strong></p>
+                  <p class="text-muted mb-0" style="font-size: 12px;">Cửa hàng: <strong class="text-dark">${o.storeName || 'Bông Trà Phạm Viết Chánh'}</strong></p>
                 </div>
               </div>
               <div class="text-end">
@@ -318,6 +324,37 @@
         </div>
       `).join('');
 
+      let isDelivered = (order.status === 'Đã giao hàng');
+      let reviewSectionHtml = '';
+      if (isDelivered) {
+        reviewSectionHtml = `
+          <div class="bg-white p-3 rounded-3 shadow-sm mb-3 border border-success-subtle">
+            <div class="fw-bold text-success mb-2" style="font-size: 13.5px;"><i class="fa-solid fa-star me-1 text-warning"></i> Đánh giá sản phẩm & dịch vụ</div>
+            <div class="rating-stars mb-2" style="font-size: 22px; color: #ffc107; cursor: pointer;">
+              <i class="fa-solid fa-star" onclick="setRating(1)"></i>
+              <i class="fa-solid fa-star" onclick="setRating(2)"></i>
+              <i class="fa-solid fa-star" onclick="setRating(3)"></i>
+              <i class="fa-solid fa-star" onclick="setRating(4)"></i>
+              <i class="fa-solid fa-star" onclick="setRating(5)"></i>
+            </div>
+            <textarea id="reviewComment" class="form-control form-control-sm mb-2" rows="2" placeholder="Hãy chia sẻ cảm nhận về hương vị trà sữa và dịch vụ giao hàng nhé..."></textarea>
+            <button class="btn btn-success btn-sm w-100 fw-bold py-2" onclick="submitReview('${order.id}')">Gửi đánh giá</button>
+          </div>
+        `;
+      } else if (order.status === 'Đánh giá') {
+        let adminReplyHtml = order.adminReply ? 
+          `<div class="mt-2 pt-2 border-top text-success small fw-bold"><i class="fa-solid fa-reply me-1"></i> Phản hồi từ Bông Trà: "${order.adminReply}"</div>` : 
+          `<div class="mt-2 pt-2 border-top text-muted small italic">Cảm ơn bạn đã đánh giá! Shop đang chuẩn bị phản hồi...</div>`;
+        
+        reviewSectionHtml = `
+          <div class="bg-white p-3 rounded-3 shadow-sm mb-3 border border-pink-subtle">
+            <div class="fw-bold text-danger mb-1" style="font-size: 13px;"><i class="fa-solid fa-check-circle me-1"></i> Đánh giá của bạn (${order.userRating}/5 ⭐)</div>
+            <p class="text-muted mb-0 small italic">"${order.userComment || 'Không có nhận xét'}"</p>
+            ${adminReplyHtml}
+          </div>
+        `;
+      }
+
       let modalContent = `
         <div class="bg-white p-3 rounded-3 shadow-sm mb-3">
           <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom" style="font-size: 12px;">
@@ -327,7 +364,7 @@
           <div class="d-flex align-items-start gap-2 mb-2" style="font-size: 12.5px;">
             <i class="fa-solid fa-location-dot text-primary mt-1"></i>
             <div>
-              <strong class="text-dark">${order.storeName || 'Bông Trà Lũy Bán Bích'}</strong>
+              <strong class="text-dark">${order.storeName || 'Bông Trà Phạm Viết Chánh'}</strong>
               <div class="text-muted" style="font-size: 11.5px;">389 Lũy Bán Bích, Phường Hiệp Tân, TP. Hồ Chí Minh</div>
             </div>
           </div>
@@ -335,7 +372,7 @@
             <i class="fa-solid fa-map-pin text-danger mt-1"></i>
             <div>
               <strong class="text-dark">Địa chỉ nhận hàng của bạn</strong>
-              <div class="text-muted" style="font-size: 11.5px;">${order.address || '389 Lũy Bán Bích, Phường Hiệp Tân, TP. Hồ Chí Minh'}</div>
+              <div class="text-muted" style="font-size: 11.5px;">${order.address || '100 Phạm Viết Chánh, Quận 1'}</div>
             </div>
           </div>
         </div>
@@ -366,6 +403,8 @@
           </div>
         </div>
 
+        ${reviewSectionHtml}
+
         <div class="bg-success bg-opacity-10 p-3 rounded-3 text-success fw-bold d-flex align-items-center justify-content-between" style="font-size: 13px;">
           <span><i class="fa-solid fa-coins me-2"></i>Bạn đã tích lũy được ${points} Bông Điểm từ đơn hàng này!</span>
           <span class="badge bg-success text-white">+${points} Điểm</span>
@@ -376,9 +415,52 @@
       new bootstrap.Modal(document.getElementById('orderDetailModal')).show();
     }
 
+    let currentStars = 5;
+    function setRating(starCount) {
+      currentStars = starCount;
+      const stars = document.querySelectorAll('.rating-stars i');
+      stars.forEach((s, index) => {
+        if (index < starCount) {
+          s.style.color = '#ffc107';
+        } else {
+          s.style.color = '#e4e5e9';
+        }
+      });
+    }
+
+    function submitReview(orderId) {
+      const comment = document.getElementById('reviewComment').value.trim();
+      
+      const ordersKey = getOrdersKey();
+      let orders = JSON.parse(localStorage.getItem(ordersKey)) || sampleOrders;
+      
+      orders = orders.map(o => {
+        if (o.id === orderId) {
+          o.status = 'Đánh giá';
+          o.userRating = currentStars;
+          o.userComment = comment;
+        }
+        return o;
+      });
+      
+      localStorage.setItem(ordersKey, JSON.stringify(orders));
+
+      const modalEl = document.getElementById('orderDetailModal');
+      const modalInstance = bootstrap.Modal.getInstance(modalEl);
+      if (modalInstance) modalInstance.hide();
+
+      const tabs = document.querySelectorAll('.order-tab-btn');
+      tabs.forEach(btn => {
+        if (btn.innerText.includes('Đánh giá')) {
+          filterOrders('Đánh giá', btn);
+        }
+      });
+    }
+
     document.addEventListener("DOMContentLoaded", () => {
       renderOrders('all');
     });
   </script>
+  <script src="/chat-loader.js"></script>
 </body>
 </html>

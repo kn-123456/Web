@@ -1,4 +1,6 @@
-require('dotenv').config();
+if (!process.env.DB_HOST) {
+    require('dotenv').config();
+}
 const express = require('express');
 const cors = require('cors');
 const mysql = require('mysql2/promise');
@@ -12,11 +14,9 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Thư mục tĩnh
 app.use(express.static(path.join(__dirname)));
 app.use('/image', express.static(path.join(__dirname, 'image')));
 
-// Kết nối CSDL
 const db = mysql.createPool({
     host: process.env.DB_HOST,
     user: process.env.DB_USER,
@@ -29,7 +29,7 @@ const db = mysql.createPool({
 
 db.getConnection()
     .then(conn => {
-        console.log('⚠️ [INSECURE SERVER] Kết nối thành công đến MySQL Database: security_demo');
+       console.log(`⚠️ [INSECURE SERVER] Kết nối thành công đến MySQL Database: ${process.env.DB_NAME}`);
         conn.release();
     })
     .catch(err => console.error('❌ Lỗi kết nối MySQL:', err.message));
@@ -42,21 +42,6 @@ const transporter = nodemailer.createTransport({
     }
 });
 
-// ==================== KHỐI KHÔNG AN TOÀN (SQL INJECTION GÉP CHUỖI) ====================
-app.get('/api/unsafe-search', async (req, res) => {
-    const productName = req.query.name || '';
-    try {
-        // Cố ý dùng ghép chuỗi trực tiếp để tạo lỗ hổng SQLi
-        const query = `SELECT * FROM products WHERE name LIKE '%${productName}%'`;
-        const [rows] = await db.query(query);
-        res.json({ success: true, count: rows.length, data: rows });
-    } catch (err) {
-        // Trả về lỗi chi tiết cấu trúc CSDL để demo
-        res.status(500).json({ success: false, error: err.message });
-    }
-});
-
-// ==================== ROUTING HTML ĐẦY ĐỦ ====================
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 app.get('/gioi-thieu', (req, res) => res.sendFile(path.join(__dirname, 'gioi-thieu.html')));
 app.get('/menu', (req, res) => res.sendFile(path.join(__dirname, 'menu.html')));
@@ -74,7 +59,6 @@ app.get('/tai-khoan', (req, res) => res.sendFile(path.join(__dirname, 'tai-khoan
 app.get('/don-mua', (req, res) => res.sendFile(path.join(__dirname, 'don-mua.html')));
 app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'admin.html')));
 
-// ==================== REST APIS DỮ LIỆU ĐẦY ĐỦ ĐỂ WEB CHẠY BÌNH THƯỜNG ====================
 app.get('/api/products/bestseller', async (req, res) => {
     try {
         const [rows] = await db.query(`SELECT * FROM products WHERE is_bestseller = 1`);
@@ -132,7 +116,24 @@ app.get('/api/toppings', async (req, res) => {
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// Liên hệ & Gửi Mail
+app.get('/api/checkout/vouchers', async (req, res) => {
+    const cartTotal = parseFloat(req.query.cartTotal) || 0;
+    try {
+        const [vouchers] = await db.query('SELECT * FROM vouchers');
+        const evaluatedVouchers = vouchers.map(v => {
+            const minVal = parseFloat(v.min_order_value) || 0;
+            return {
+                ...v,
+                isEligible: cartTotal >= minVal,
+                shortage: cartTotal >= minVal ? 0 : minVal - cartTotal
+            };
+        });
+        res.json({ success: true, cartTotal, vouchers: evaluatedVouchers });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
 app.post('/api/contact', async (req, res) => {
     const { fullname, email, phone, is_store_feedback, message } = req.body;
     if (!fullname || !email || !phone || !message) {
@@ -155,11 +156,9 @@ app.post('/api/contact', async (req, res) => {
     }
 });
 
-// Đăng nhập / Đăng ký lỏng lẻo phục vụ bắt gói tin plaintext HTTP (Wireshark)
 app.post('/api/login', async (req, res) => {
     const { username, password } = req.body;
     try {
-        // Truy vấn lỏng lẻo không băm mật khẩu để lộ plaintext khi bắt gói tin
         const [results] = await db.query(`SELECT * FROM users WHERE username = '${username}' AND password_hash = '${password}'`);
         if (results.length === 0) {
             return res.status(400).json({ error: "Sai tên đăng nhập hoặc mật khẩu!" });
@@ -181,10 +180,8 @@ app.post('/api/register', async (req, res) => {
     }
 });
 
-// ==================== API QUẢN TRỊ KHÔNG AN TOÀN (DEMO LỖ HỖNG LEO QUYỀN) ====================
 app.get('/api/admin/users', async (req, res) => {
     try {
-        // Cố ý không kiểm tra xem header x-user-role có phải là Admin hay không
         const [rows] = await db.query(`SELECT id, username, fullname, phone, role FROM users`);
         res.json({ 
             success: true, 
@@ -197,7 +194,67 @@ app.get('/api/admin/users', async (req, res) => {
     }
 });
 
-// Khởi chạy HTTP Server không an toàn[cite: 30, 42]
+app.get('/api/unsafe-search', async (req, res) => {
+    const productName = req.query.name || '';
+    try {
+        const query = `SELECT * FROM products WHERE name LIKE '%${productName}%'`;
+        const [rows] = await db.query(query);
+        res.json({ success: true, count: rows.length, data: rows });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+app.get('/api/unsafe-check-voucher', async (req, res) => {
+    const code = req.query.code || '';
+    try {
+        const query = `SELECT * FROM vouchers WHERE code = '${code}'`;
+        const [rows] = await db.query(query);
+        if (rows.length > 0) {
+            res.json({ success: true, message: "Mã giảm giá hợp lệ!" });
+        } else {
+            res.json({ success: false, message: "Mã giảm giá không tồn tại!" });
+        }
+    } catch (err) {
+        res.status(500).json({ success: false, error: "Đã xảy ra lỗi kiểm tra mã." });
+    }
+});
+
+app.post('/api/unsafe-update-profile', async (req, res) => {
+    const { username, fullname } = req.body;
+    try {
+        await db.query(`UPDATE users SET fullname = ? WHERE username = ?`, [fullname, username]);
+        res.json({ success: true, message: "Cập nhật hồ sơ thành công!" });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+app.get('/api/unsafe-trigger-second-order', async (req, res) => {
+    const { username } = req.query;
+    try {
+        const [userRows] = await db.query(`SELECT fullname FROM users WHERE username = ?`, [username]);
+        if (userRows.length === 0) return res.status(404).json({ error: "Không tìm thấy user" });
+        
+        const storedPayloadName = userRows[0].fullname;
+        const maliciousQuery = `SELECT * FROM orders WHERE username = '${storedPayloadName}'`;
+        const [orderRows] = await db.query(maliciousQuery);
+        
+        res.json({ 
+            success: true, 
+            vulnerability: "Second-Order SQL Injection",
+            triggered_query: maliciousQuery,
+            data: orderRows 
+        });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// ==================== NHÙNG MODULE AI CHATBOT THÔNG MINH ====================
+const aiRoutes = require('./ai-routes');
+app.use(aiRoutes(db));
+
 app.listen(PORT, () => {
     console.log(`========================================================`);
     console.log(`⚠️ INSECURE SERVER (HTTP) đang chạy tại: http://localhost:${PORT}`);

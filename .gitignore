@@ -2,3 +2,6 @@
 server.crt
 server.key
 openssl.cnf
+.env.insecure
+.env.secure
+node_modules/

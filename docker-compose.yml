@@ -1,0 +1,68 @@
+services:
+  mysql-insecure:
+    image: mysql:8.0
+    container_name: bongtra_mysql_insecure
+    env_file:
+      - ./.env.insecure
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASS}
+      MYSQL_DATABASE: ${DB_NAME}
+    ports:
+      - "3307:3306"
+    volumes:
+      - ./sql/init-insecure.sql:/docker-entrypoint-initdb.d/init.sql
+      - mysql_insecure_data:/var/lib/mysql
+    networks:
+      - lab_net
+
+  mysql-secure:
+    image: mysql:8.0
+    container_name: bongtra_mysql_secure
+    env_file:
+      - ./.env.secure
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASS}
+      MYSQL_DATABASE: ${DB_NAME}
+    ports:
+      - "3308:3306"
+    volumes:
+      - ./sql/init-secure.sql:/docker-entrypoint-initdb.d/init.sql
+      - mysql_secure_data:/var/lib/mysql
+    networks:
+      - lab_net
+
+  web-insecure:
+    build:
+      context: .
+      dockerfile: Dockerfile.insecure
+    container_name: bongtra_web_insecure
+    ports:
+      - "3000:3000"
+    env_file:
+      - ./.env.insecure
+    depends_on:
+      - mysql-insecure
+    networks:
+      - lab_net
+
+  web-secure:
+    build:
+      context: .
+      dockerfile: Dockerfile.secure
+    container_name: bongtra_web_secure
+    ports:
+      - "8443:8443"
+    env_file:
+      - ./.env.secure
+    depends_on:
+      - mysql-secure
+    networks:
+      - lab_net
+
+networks:
+  lab_net:
+    driver: bridge
+
+volumes:
+  mysql_insecure_data:
+  mysql_secure_data:

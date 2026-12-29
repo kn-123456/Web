@@ -111,29 +111,50 @@
     }
     .order-item-row:last-child { border-bottom: none; }
 
-    .promo-box-inner {
-      border: 1px dashed var(--main-green);
+    /* STYLE CHO VOUCHER ĐỘNG SÁNG/TỐI */
+    .voucher-card-item {
+      border: 1.5px dashed var(--main-green);
       background: #f4fbf7;
       border-radius: 10px;
-      padding: 15px;
-      margin-top: 12px;
+      padding: 12px 15px;
+      margin-top: 10px;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      transition: all 0.2s;
     }
-
+    .voucher-card-item.disabled {
+      border-color: #d1d5db;
+      background: #f3f4f6;
+      opacity: 0.65;
+    }
+    .voucher-card-item.applied {
+      background: #e8f5ed;
+      border-style: solid;
+    }
     .btn-apply-promo {
       background: #ffffff;
       color: var(--main-green);
       border: 1.5px solid var(--main-green);
       font-weight: 700;
       font-size: 12px;
-      padding: 8px 16px;
+      padding: 6px 14px;
       border-radius: 8px;
       cursor: pointer;
       transition: 0.2s;
+      white-space: nowrap;
     }
-    .btn-apply-promo.applied {
+    .btn-apply-promo:hover {
+      background: var(--main-green);
+      color: #ffffff;
+    }
+    .voucher-card-item.disabled .btn-apply-promo {
+      background: #e5e7eb;
+      color: #9ca3af;
+      border-color: #d1d5db;
+      cursor: not-allowed;
+    }
+    .voucher-card-item.applied .btn-apply-promo {
       background: var(--main-green);
       color: #ffffff;
     }
@@ -253,21 +274,16 @@
       </div>
     </div>
 
-    <!-- 4. MÃ KHUYẾN MÃI -->
+    <!-- 4. MÃ KHUYẾN MÃI (ĐÃ NÂNG CẤP CHỌN VOUCHER SÁNG/TỐI THEO ĐIỀU KIỆN) -->
     <div class="checkout-card mb-4">
       <div class="card-section-title"><i class="fa-solid fa-ticket"></i> Mã ưu đãi / Khuyến mãi</div>
-      <div class="input-group">
+      <div class="input-group mb-2">
         <input type="text" id="promoCodeInput" class="form-control form-control-custom mb-0" placeholder="Nhập mã ưu đãi (Ví dụ: BONGTRA20K)">
         <button class="btn btn-outline-success px-4 fw-bold" type="button" onclick="applyManualPromo()" style="border-radius: 0 8px 8px 0; font-size: 13px;">Áp dụng</button>
       </div>
       
-      <div class="promo-box-inner">
-        <div>
-          <span class="fw-bold small d-block text-success">Giảm ngay 20.000đ đơn từ 50k</span>
-          <span class="text-muted small" style="font-size: 11px;">Mã tự động: <strong>BONGTRA20K</strong></span>
-        </div>
-        <button class="btn-apply-promo" id="btnPromo" onclick="applyPromoCode()">ÁP DỤNG</button>
-      </div>
+      <!-- Danh sách voucher tự động kiểm tra điều kiện -->
+      <div id="voucherListContainer"></div>
     </div>
 
   </div>
@@ -285,8 +301,14 @@
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
   <script>
-    let isPromoApplied = false;
+    let appliedVoucher = null; // Lưu voucher đang được chọn (ví dụ: { code: 'BONGTRA20K', discount: 20000, minOrder: 50000 })
     const SHIPPING_FEE = 26000;
+
+    // Danh sách các mã voucher hệ thống hỗ trợ kèm điều kiện đơn hàng tối thiểu
+    const AVAILABLE_VOUCHERS = [
+      { code: 'BONGTRA20K', title: 'Giảm ngay 20.000đ đơn từ 50k', minOrder: 50000, discount: 20000 },
+      { code: 'BONGTRA50K', title: 'Giảm ngay 50.000đ đơn từ 150k', minOrder: 150000, discount: 50000 }
+    ];
 
     window.addEventListener('DOMContentLoaded', () => {
       renderCheckoutSummary();
@@ -306,6 +328,7 @@
         container.innerHTML = `<p class="text-center text-muted small my-3">Giỏ hàng của bạn đang trống.</p>`;
         document.getElementById('subTotalText').innerText = '0 đ';
         document.getElementById('grandTotalText').innerText = '0 đ';
+        document.getElementById('voucherListContainer').innerHTML = '';
         return;
       }
 
@@ -343,38 +366,108 @@
       container.innerHTML = html;
       document.getElementById('subTotalText').innerText = subTotal.toLocaleString('vi-VN') + ' đ';
       
-      let grandTotal = subTotal + SHIPPING_FEE;
-      if (isPromoApplied) grandTotal -= 20000;
+      // Kiểm tra nếu voucher đang áp dụng mà đơn hàng thay đổi khiến không đủ điều kiện nữa thì tự gỡ
+      if (appliedVoucher && subTotal < appliedVoucher.minOrder) {
+        appliedVoucher = null;
+        alert('Đơn hàng thay đổi không còn đủ điều kiện áp dụng mã giảm giá trước đó.');
+      }
+
+      // Render danh sách voucher sáng/tối dựa trên subTotal
+      renderVoucherList(subTotal);
+
+      let discountAmount = appliedVoucher ? appliedVoucher.discount : 0;
+      let grandTotal = subTotal + SHIPPING_FEE - discountAmount;
       if (grandTotal < 0) grandTotal = 0;
 
       document.getElementById('grandTotalText').innerText = grandTotal.toLocaleString('vi-VN') + ' đ';
     }
 
-    function applyPromoCode() {
-      const btn = document.getElementById('btnPromo');
-      isPromoApplied = !isPromoApplied;
-      if (isPromoApplied) {
-        btn.innerText = 'ĐÃ ÁP DỤNG';
-        btn.classList.add('applied');
+    function renderVoucherList(subTotal) {
+      const voucherContainer = document.getElementById('voucherListContainer');
+      let voucherHtml = '';
+
+      AVAILABLE_VOUCHERS.forEach(v => {
+        const isEligible = subTotal >= v.minOrder;
+        const isSelected = appliedVoucher && appliedVoucher.code === v.code;
+        
+        let cardClass = 'voucher-card-item';
+        if (!isEligible) cardClass += ' disabled';
+        if (isSelected) cardClass += ' applied';
+
+        let btnText = isSelected ? 'ĐÃ ÁP DỤNG' : 'ÁP DỤNG';
+        let subText = isEligible 
+          ? `Mã tự động: <strong>${v.code}</strong>` 
+          : `Cần mua thêm ${(v.minOrder - subTotal).toLocaleString('vi-VN')} đ để dùng mã này`;
+
+        voucherHtml += `
+          <div class="${cardClass}">
+            <div>
+              <span class="fw-bold small d-block ${isEligible ? 'text-success' : 'text-muted'}">${v.title}</span>
+              <span class="text-muted small" style="font-size: 11px;">${subText}</span>
+            </div>
+            <button class="btn-apply-promo" ${!isEligible ? 'disabled' : ''} onclick="toggleVoucher('${v.code}')">${btnText}</button>
+          </div>
+        `;
+      });
+
+      voucherContainer.innerHTML = voucherHtml;
+    }
+
+    function toggleVoucher(code) {
+      const v = AVAILABLE_VOUCHERS.find(item => item.code === code);
+      if (!v) return;
+
+      let cart = JSON.parse(localStorage.getItem(getCartKey())) || [];
+      let subTotal = cart.reduce((sum, item) => {
+        let p = item.price;
+        if (item.toppings) item.toppings.forEach(t => p += t.price);
+        return sum + (p * item.quantity);
+      }, 0);
+
+      if (subTotal < v.minOrder) {
+        alert('Đơn hàng chưa đạt giá trị tối thiểu để áp dụng mã này!');
+        return;
+      }
+
+      if (appliedVoucher && appliedVoucher.code === code) {
+        appliedVoucher = null;
+        document.getElementById('promoCodeInput').value = '';
       } else {
-        btn.innerText = 'ÁP DỤNG';
-        btn.classList.remove('applied');
+        appliedVoucher = v;
+        document.getElementById('promoCodeInput').value = v.code;
       }
       renderCheckoutSummary();
     }
 
     function applyManualPromo() {
-      const code = document.getElementById('promoCodeInput').value.trim().toUpperCase();
-      if (code === 'BONGTRA20K') {
-        isPromoApplied = true;
-        const btn = document.getElementById('btnPromo');
-        btn.innerText = 'ĐÃ ÁP DỤNG';
-        btn.classList.add('applied');
-        renderCheckoutSummary();
-        alert('Áp dụng mã khuyến mãi thành công (-20.000đ)!');
-      } else {
-        alert('Mã khuyến mãi không hợp lệ hoặc đã hết hạn!');
+      const codeInput = document.getElementById('promoCodeInput');
+      const code = codeInput.value.trim().toUpperCase();
+      if (!code) {
+        alert('Vui lòng nhập mã khuyến mãi!');
+        return;
       }
+
+      let cart = JSON.parse(localStorage.getItem(getCartKey())) || [];
+      let subTotal = cart.reduce((sum, item) => {
+        let p = item.price;
+        if (item.toppings) item.toppings.forEach(t => p += t.price);
+        return sum + (p * item.quantity);
+      }, 0);
+
+      const v = AVAILABLE_VOUCHERS.find(item => item.code === code);
+      if (!v) {
+        alert('Mã khuyến mãi không tồn tại hoặc đã hết hạn!');
+        return;
+      }
+
+      if (subTotal < v.minOrder) {
+        alert(`Đơn hàng cần đạt tối thiểu ${v.minOrder.toLocaleString('vi-VN')} đ để sử dụng mã này!`);
+        return;
+      }
+
+      appliedVoucher = v;
+      renderCheckoutSummary();
+      alert(`Áp dụng mã khuyến mãi ${v.code} thành công! (-${v.discount.toLocaleString('vi-VN')}đ)`);
     }
 
     function submitFinalOrder() {
@@ -437,7 +530,7 @@
         storeName: 'Bông Trà Lũy Bán Bích',
         address: addressInput.value.trim(),
         shippingFee: SHIPPING_FEE,
-        discount: isPromoApplied ? 20000 : 0,
+        discount: appliedVoucher ? appliedVoucher.discount : 0,
         pointsEarned: 15,
         status: 'Chờ xác nhận'
       };

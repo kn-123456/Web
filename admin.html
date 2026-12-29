@@ -41,7 +41,7 @@
       <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
         <div>
           <h3 class="fw-bold text-success mb-1"><i class="fa-solid fa-shield-halved me-2"></i>Hệ Thống Quản Trị Độc Lập (Admin Dashboard)</h3>
-          <p class="text-muted small mb-0">Quản lý sản phẩm, ưu đãi, duyệt toàn bộ đơn hàng của khách và hộp thư CSKH.</p>
+          <p class="text-muted small mb-0">Quản lý sản phẩm, ưu đãi, duyệt toàn bộ đơn hàng, đánh giá và hộp thư CSKH.</p>
         </div>
         <button onclick="goToHomePreview()" class="btn btn-outline-success btn-sm fw-bold"><i class="fa-solid fa-house me-1"></i> Kiểm Tra Ngoài Trang Chủ</button>
       </div>
@@ -50,10 +50,11 @@
 
       <!-- THANH TAB QUẢN TRỊ -->
       <ul class="nav nav-pills mb-4 gap-2" id="adminTabs" role="tablist">
-        <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tabProducts" type="button"><i class="fa-solid fa-mug-hot me-1"></i> Quản Lý Sản Phẩm (Danh Mục & Ảnh)</button></li>
+        <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tabProducts" type="button"><i class="fa-solid fa-mug-hot me-1"></i> Quản Lý Sản Phẩm</button></li>
         <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabNews" type="button"><i class="fa-solid fa-newspaper me-1"></i> Tin Tức & Ưu Đãi</button></li>
-        <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabOrders" type="button"><i class="fa-solid fa-box-open me-1"></i> Duyệt Đơn Hàng Khách Đặt</button></li>
-        <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabContacts" type="button"><i class="fa-solid fa-headset me-1"></i> Hộp Thư CSKH (Form Gửi)</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabOrders" type="button"><i class="fa-solid fa-box-open me-1"></i> Duyệt Đơn Hàng</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabReviews" type="button"><i class="fa-solid fa-star me-1"></i> Quản Lý Đánh Giá</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabContacts" type="button"><i class="fa-solid fa-headset me-1"></i> Hộp Thư CSKH</button></li>
       </ul>
 
       <!-- NỘI DUNG CÁC TAB -->
@@ -99,7 +100,7 @@
           <div class="table-responsive">
             <table class="table table-hover align-middle">
               <thead class="table-success">
-                <tr><th>ID</th><th>Ảnh</th><th>Tên sản phẩm</th><th>Danh mục</th><th>Giá</th><th>Thao tác (Sửa / Xóa)</th></tr>
+                <tr><th>ID</th><th>Ảnh</th><th>Tên sản phẩm</th><th>Danh mục</th><th>Giá</th><th>Thao tác</th></tr>
               </thead>
               <tbody id="adminProductTable"></tbody>
             </table>
@@ -132,7 +133,7 @@
           </div>
         </div>
 
-        <!-- TAB 3: DUYỆT ĐƠN HÀNG (CÓ PHÂN LOẠI TRẠNG THÁI) -->
+        <!-- TAB 3: DUYỆT ĐƠN HÀNG -->
         <div class="tab-pane fade" id="tabOrders">
           <div class="d-flex justify-content-between align-items-center mb-3">
             <h5 class="fw-bold text-success mb-0"><i class="fa-solid fa-clipboard-list me-1"></i> Quản Lý Tất Cả Đơn Hàng Do Khách Đặt</h5>
@@ -154,7 +155,26 @@
           </div>
         </div>
 
-        <!-- TAB 4: HỘP THƯ CSKH -->
+        <!-- TAB 4: QUẢN LÝ ĐÁNH GIÁ KHÁCH HÀNG -->
+        <div class="tab-pane fade" id="tabReviews">
+          <h5 class="fw-bold text-success mb-3"><i class="fa-solid fa-star me-1"></i> Quản Lý Đánh Giá & Phản Hồi Từ Khách Hàng</h5>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle">
+              <thead class="table-success">
+                <tr>
+                  <th>Mã Đơn / Thời Gian</th>
+                  <th>Số Sao</th>
+                  <th>Nội Dung Nhận Xét</th>
+                  <th>Phản Hồi Từ Shop</th>
+                  <th>Thao Tác Phản Hồi</th>
+                </tr>
+              </thead>
+              <tbody id="adminReviewsTable"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB 5: HỘP THƯ CSKH -->
         <div class="tab-pane fade" id="tabContacts">
           <h5 class="fw-bold text-success mb-3"><i class="fa-solid fa-headset me-1"></i> Tất Cả Các Form Liên Hệ / Góp Ý Từ Khách Hàng</h5>
           <div class="table-responsive">
@@ -167,6 +187,29 @@
           </div>
         </div>
 
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PHẢN HỒI ĐÁNH GIÁ (ADMIN) -->
+  <div class="modal fade" id="adminReplyModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg" style="border-radius: 14px; overflow: hidden;">
+        <div class="modal-header bg-success text-white py-3 align-items-center">
+          <h5 class="modal-title fw-bold fs-6"><i class="fa-solid fa-reply me-2"></i>Phản Hồi Đánh Giá Khách Hàng</h5>
+          <button type="button" class="btn border-0 text-white p-0" data-bs-dismiss="modal" aria-label="Close" style="font-size: 20px; line-height: 1; background: none;">✕</button>
+        </div>
+        <div class="modal-body p-4 bg-light">
+          <input type="hidden" id="replyingOrderId">
+          <div class="mb-3">
+            <label class="form-label small fw-bold text-dark">Nội dung phản hồi gửi tới khách:</label>
+            <textarea id="adminReplyText" class="form-control" rows="3" placeholder="Cảm ơn bạn đã ủng hộ Bông Trà! Chúc bạn ngon miệng nhé..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer bg-white py-2">
+          <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal">Đóng</button>
+          <button type="button" class="btn btn-success btn-sm px-4 fw-bold" onclick="submitAdminReply()">Gửi Phản Hồi</button>
+        </div>
       </div>
     </div>
   </div>
@@ -187,14 +230,12 @@
       window.location.href = window.location.origin + '/';
     }
 
-    // Tự động nạp Header và ép hiển thị huy hiệu Admin nếu có quyền
     fetch('/header.html').then(r => r.text()).then(html => { 
       document.getElementById('header-include').innerHTML = html;
       setTimeout(() => {
         if (typeof initHeaderUser === 'function') {
           initHeaderUser();
         } else {
-          // Fallback nếu header.html chưa render kịp
           const authArea = document.getElementById('authArea');
           const loggedUser = localStorage.getItem('currentUser');
           const userRole = localStorage.getItem('userRole') || 'User';
@@ -246,6 +287,7 @@
       loadAdminProducts();
       loadAdminNews();
       loadAdminOrders('all');
+      loadAdminReviews();
       loadAdminContacts();
     });
 
@@ -492,7 +534,81 @@
       }
     }
 
-    // 4. Hộp Thư CSKH
+    // 4. Quản lý Đánh Giá Khách Hàng & Phản Hồi
+    function loadAdminReviews() {
+      let allOrders = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        let key = localStorage.key(i);
+        if (key.startsWith('bongtra_orders_') || key === 'bongtra_orders') {
+          let list = JSON.parse(localStorage.getItem(key)) || [];
+          allOrders = allOrders.concat(list);
+        }
+      }
+
+      let reviewedOrders = allOrders.filter(o => o.status === 'Đánh giá' || o.userRating);
+
+      let html = reviewedOrders.map(o => {
+        let starsHtml = '';
+        let rating = o.userRating || 5;
+        for (let s = 1; s <= 5; s++) {
+          starsHtml += `<i class="fa-solid fa-star" style="color: ${s <= rating ? '#ffc107' : '#e4e5e9'}; font-size: 12px;"></i>`;
+        }
+
+        let replyContent = o.adminReply ? `<div class="text-success small mt-1 fw-bold">Shop phản hồi: ${o.adminReply}</div>` : `<span class="text-muted small italic">Chưa phản hồi</span>`;
+        let actionBtn = o.adminReply ? 
+          `<button class="btn btn-sm btn-outline-success fw-bold" onclick="openReplyModal('${o.id}')"><i class="fa-solid fa-pen me-1"></i> Sửa phản hồi</button>` : 
+          `<button class="btn btn-sm btn-success fw-bold" onclick="openReplyModal('${o.id}')"><i class="fa-solid fa-reply me-1"></i> Phản hồi</button>`;
+
+        return `
+          <tr>
+            <td><strong>${o.id}</strong><br><span class="text-muted small">${o.date}</span></td>
+            <td>${starsHtml} <span class="fw-bold ms-1">(${rating}/5)</span></td>
+            <td><span class="text-dark">"${o.userComment || 'Khách hàng không để lại lời nhắn.'}"</span></td>
+            <td>${replyContent}</td>
+            <td>${actionBtn}</td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('adminReviewsTable').innerHTML = html || '<tr><td colspan="5" class="text-center text-muted">Chưa có đánh giá nào từ khách hàng.</td></tr>';
+    }
+
+    let currentReplyingOrderId = null;
+    function openReplyModal(orderId) {
+      currentReplyingOrderId = orderId;
+      document.getElementById('adminReplyText').value = '';
+      const replyModal = new bootstrap.Modal(document.getElementById('adminReplyModal'));
+      replyModal.show();
+    }
+
+    function submitAdminReply() {
+      const replyText = document.getElementById('adminReplyText').value.trim();
+      if (!replyText) {
+        alert('Vui lòng nhập nội dung phản hồi!');
+        return;
+      }
+
+      for (let i = 0; i < localStorage.length; i++) {
+        let key = localStorage.key(i);
+        if (key.startsWith('bongtra_orders_') || key === 'bongtra_orders') {
+          let list = JSON.parse(localStorage.getItem(key)) || [];
+          let found = list.find(o => o.id === currentReplyingOrderId);
+          if (found) {
+            found.adminReply = replyText;
+            localStorage.setItem(key, JSON.stringify(list));
+          }
+        }
+      }
+
+      const modalEl = document.getElementById('adminReplyModal');
+      const modalInstance = bootstrap.Modal.getInstance(modalEl);
+      if (modalInstance) modalInstance.hide();
+
+      showAdminToast("Đã phản hồi thành công!", `Phản hồi cho đơn ${currentReplyingOrderId} đã được gửi.`);
+      loadAdminReviews();
+    }
+
+    // 5. Hộp Thư CSKH
     async function loadAdminContacts() {
       try {
         const res = await fetch('/api/admin/contacts', { headers: { 'x-user-role': 'Admin' } });
